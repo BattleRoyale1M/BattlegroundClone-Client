@@ -1,7 +1,7 @@
 #include "Core/DropGameState.h"
 #include "Net/UnrealNetwork.h"
 #include "EngineUtils.h"
-#include "Drop/ZoneWall.h"
+#include "Zone/ZoneWall.h"
 
 void ADropGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {

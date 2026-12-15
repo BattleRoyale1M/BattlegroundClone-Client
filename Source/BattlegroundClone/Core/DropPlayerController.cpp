@@ -1,8 +1,8 @@
 #include "Core/DropPlayerController.h"
 
-#include "UI/DropHUDWidget.h"
-#include "UI/DropMapLabelWidget.h"
-#include "UI/MatchResultWidget.h"
+#include "UI/HUD/DropHUDWidget.h"
+#include "UI/Map/DropMapLabelWidget.h"
+#include "UI/HUD/MatchResultWidget.h"
 
 #include "Core/GameModes/DropGameMode.h"
 #include "Core/GameModes/LobbyGameMode.h"
@@ -26,7 +26,7 @@
 
 ADropPlayerController::ADropPlayerController()
 {
-	MainMenuLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Maps/L_MainMenu.L_MainMenu")));
+	MainMenuLevel = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/BattlegroundClone/Core/Maps/L_MainMenu.L_MainMenu")));
 }
 
 void ADropPlayerController::EnsureBounds() const

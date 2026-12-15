@@ -88,7 +88,7 @@ ADropCharacter::ADropCharacter(const FObjectInitializer& ObjectInitializer)
 	PreviewCapture->SetActive(false);
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PreviewMaterialAsset(
-		TEXT("/Script/Engine.Material'/Game/UI/M_CharacterPreview.M_CharacterPreview'"));
+		TEXT("/Script/Engine.Material'/Game/BattlegroundClone/UI/Weapon/M_CharacterPreview.M_CharacterPreview'"));
 	if (PreviewMaterialAsset.Succeeded())
 	{
 		PreviewMaterial = PreviewMaterialAsset.Object;
