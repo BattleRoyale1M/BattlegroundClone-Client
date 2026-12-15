@@ -57,11 +57,18 @@
 
 ---
 
-## 🛠️ 핵심 기술 요약
+## 🛠️ 핵심 기술 및 트러블슈팅
 
-> * **네트워크 동기화**: 서버 권위(Server Authority) 기반의 멀티플레이어 리플리케이션 적용
-> * **모듈식 구조**: 낙하, 전투, 인벤토리 도메인을 컴포넌트 단위로 분리하여 독립적인 관리 및 확장 구현
-> * **유연한 프레임워크**: 컴포넌트와 인터페이스 중심의 설계로 높은 재사용성과 확장성 확보
+| 분야 | 문제 → 해결 | 기록 |
+|---|---|---|
+| 네트워크 판정 | 큰 맵에서 클라이언트 AWP가 안 맞음 → 서버가 화면 밖 캐릭터의 뼈를 갱신하지 않아 총구가 땅속에 있던 것을 로그로 확정, `AlwaysTickPoseAndRefreshBones`로 해결 (총구 오차 457cm → 80cm 내외) | [#21](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/21) |
+| 네트워크 동기화 | 비행기 지터 → 과거 값으로 되돌리던 보간 구조를 **서버 시각 기반 결정론적 이동**으로 교체, 위치 리플리케이션 없이 모든 클라이언트 동기화 | [#2](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/2) |
+| 이동 동기화 | 낙하 중 러버밴딩 → CMC 예측 범위 밖에서 `Velocity`를 덮어쓰던 원인 분석 | [#14](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/14) |
+| 오브젝트 풀링 | 동시 교전 시 데미지 증발 → 재사용 총알에 이전 발사자의 충돌 무시 목록이 남던 풀 오염 수정, 파괴된 총알 자동 제거 | [#15](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/15) · [#19](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/19) |
+| 전투 설계 | 반동을 무기(수치)와 캐릭터(누적·회복)로 책임 분리, Multicast에서 로컬 플레이어만 적용 | [#5](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/5) |
+| 구조 개선 | 무기 → 캐릭터 역방향 의존을 인터페이스로 끊어 AI 등 다른 폰에서도 무기 재사용 | [#6](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/6) |
+| 로딩 최적화 | 로비 → 매치맵 20초 프리즈 → Seamless Travel·PSO 캐시 적용 (쿡 빌드 0.25초), QA 맵 액터 13,442 → 2,975 | [#22](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/22) |
+| 프로젝트 구조 | Content와 Source를 기능 단위(`Character`, `Weapon`, `Zone`, `UI/HUD` 등)로 1:1 대응시켜 코드와 에셋 위치 통일 | [문서](docs/2026-12-15-package-tree-restructure.md) |
 
 
 ---
