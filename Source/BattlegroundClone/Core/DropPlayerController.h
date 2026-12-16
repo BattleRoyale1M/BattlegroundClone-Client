@@ -96,7 +96,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "HUD")
 	void ShowCenterNotification(const FText& Line1, const FText& Line2, FLinearColor Line2Color);
-	// RPC 방향 문제대응
+
 	UFUNCTION(Client, Reliable, Category = "HUD")
 	void ClientShowCenterNotification(const FText& Line1, const FText& Line2, FLinearColor Line2Color);
 	
@@ -111,10 +111,17 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Match")
 	void GoToMainMenu();
+	
+	double GetServerTime() const;
+	double GetSingleTripTime() const
+	{
+		return SingleTripTime;
+	}
 
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
+	virtual void ReceivedPlayer() override;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "DropMap|UI")
 	TSubclassOf<UUserWidget> HUDWidgetClass;
@@ -181,8 +188,6 @@ private:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Combat")
 	float DeathFadeDuration = 2.f;
-	
-	// --
 
 	mutable FVector2D WorldMin = FVector2D(-100000.0, -100000.0);
 	mutable FVector2D WorldMax = FVector2D(100000.0, 100000.0);
@@ -191,4 +196,17 @@ private:
 	FVector2D MarkerNormalized = FVector2D::ZeroVector;
 	bool bHasMarker = false;
 	bool bWorldMapOpen = false;
+	
+	void RequestServerTimeSync();
+	UFUNCTION(Server, Reliable)
+	void ServerRequestServerTime(double ClientRequestTime);
+	UFUNCTION(Client, Reliable)
+	void ClientReportServerTime(double ClientRequestTime, double ServerTimeAtReceipt);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Network")
+	float TimeSyncInterval = 5.f;
+
+	FTimerHandle TimeSyncTimer;
+	double ClientServerDelta = 0.0;
+	double SingleTripTime = 0.0;
 };

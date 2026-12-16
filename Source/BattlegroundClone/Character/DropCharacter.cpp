@@ -1475,3 +1475,43 @@ void ADropCharacter::RefreshPreviewShowList()
 		PreviewCapture->ShowOnlyActors.Add(Actor);
 	}
 }
+
+/*
+클라이언트에서 PlayerController가 서버와 연결이 완료된 직후 호출
+*/
+void ADropPlayerController::ReceivedPlayer()
+{
+	Super::ReceivedPlayer();
+
+	if (IsLocalController() && !HasAuthority())
+	{
+		RequestServerTimeSync();
+		GetWorldTimerManager().SetTimer(TimeSyncTimer, this, &ADropPlayerController::RequestServerTimeSync, TimeSyncInterval, true);
+	}
+}
+
+void ADropPlayerController::RequestServerTimeSync()
+{
+	ServerRequestServerTime(GetWorld()->GetTimeSeconds());
+}
+
+void ADropPlayerController::ServerRequestServerTime_Implementation(double ClientRequestTime)
+{
+	ClientReportServerTime(ClientRequestTime, GetWorld()->GetTimeSeconds());
+}
+
+void ADropPlayerController::ClientReportServerTime_Implementation(double ClientRequestTime, double ServerTimeAtReceipt)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double RoundTripTime = Now - ClientRequestTime;
+	SingleTripTime = RoundTripTime * 0.5;
+	ClientServerDelta = (ServerTimeAtReceipt + SingleTripTime) - Now;
+
+	UE_LOG(LogTemp, Log, TEXT("TimeSync RTT %.0fms Delta %.3fs"), RoundTripTime * 1000.0, ClientServerDelta);
+}
+
+double ADropPlayerController::GetServerTime() const
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	return HasAuthority() ? Now : Now + ClientServerDelta;
+}
