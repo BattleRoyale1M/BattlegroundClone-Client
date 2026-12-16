@@ -112,6 +112,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Match")
 	void GoToMainMenu();
 	
+	/*
+	현재 서버 시각. 서버는 자기 시계, 클라이언트는 동기화한 오프셋을 더한 값
+	*/
 	double GetServerTime() const;
 	double GetSingleTripTime() const
 	{
@@ -121,6 +124,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
+	/*
+	클라이언트에서 PlayerController가 서버와 연결이 완료된 직후 호출
+	*/
 	virtual void ReceivedPlayer() override;
 	
 	UPROPERTY(EditDefaultsOnly, Category = "DropMap|UI")
@@ -197,12 +203,23 @@ private:
 	bool bHasMarker = false;
 	bool bWorldMapOpen = false;
 	
+	/*
+	클라이언트가 자기 시각을 실어 서버에 시간 동기화를 요청
+	*/
 	void RequestServerTimeSync();
+
+	/*
+	[서버] 요청을 받은 순간의 서버 시각을 클라이언트에게 돌려줌
+	*/
 	UFUNCTION(Server, Reliable)
 	void ServerRequestServerTime(double ClientRequestTime);
+
+	/*
+	[클라이언트] 왕복 시간(RTT)으로 서버 시계와의 차이를 계산해 저장
+	*/
 	UFUNCTION(Client, Reliable)
 	void ClientReportServerTime(double ClientRequestTime, double ServerTimeAtReceipt);
-
+	
 	UPROPERTY(EditDefaultsOnly, Category = "Network")
 	float TimeSyncInterval = 5.f;
 
