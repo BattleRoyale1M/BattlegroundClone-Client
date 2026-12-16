@@ -212,6 +212,9 @@ public:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
 	TObjectPtr<class UArmorComponent> ArmorComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
+	TObjectPtr<class ULagCompensationComponent> LagCompensation;
 	
 	/*
 	걷기 

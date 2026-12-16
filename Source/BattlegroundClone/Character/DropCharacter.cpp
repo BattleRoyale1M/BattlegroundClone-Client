@@ -11,6 +11,7 @@
 
 #include "Combat/ProjectileBullet.h"
 #include "Combat/ArmorComponent.h"
+#include "Combat/LagCompensationComponent.h"
 #include "Core/DropPlayerController.h"
 #include "Core/DropPlayerState.h"
 #include "Core/GameModes/DropGameMode.h"
@@ -127,6 +128,7 @@ ADropCharacter::ADropCharacter(const FObjectInitializer& ObjectInitializer)
 	InputBindingComp = CreateDefaultSubobject<UInputBindingComponent>(TEXT("InputBindingComp"));
 	
 	ArmorComp = CreateDefaultSubobject<UArmorComponent>(TEXT("ArmorComp"));
+	LagCompensation = CreateDefaultSubobject<ULagCompensationComponent>(TEXT("LagCompensation"));
 }
 
 void ADropCharacter::PlayFootstep(const FVector& FootLocation)
