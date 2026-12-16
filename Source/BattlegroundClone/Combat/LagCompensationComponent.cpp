@@ -72,7 +72,68 @@ void ULagCompensationComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 
 	if (bDrawDebug)
 	{
-		DrawFrame(FrameHistory.GetHead()->GetValue(), FColor::Orange, 0.f);
+		const FLagCompFrame& Newest = FrameHistory.GetHead()->GetValue();
+		DrawFrame(Newest, FColor::Orange, 0.f);
+
+		FLagCompFrame Rewound;
+		if (DebugRewindDelay > 0.f && GetFrameAt(Newest.Time - DebugRewindDelay, Rewound))
+		{
+			DrawFrame(Rewound, FColor::Cyan, 0.f);
+		}
+	}
+}
+
+bool ULagCompensationComponent::GetFrameAt(double Time, FLagCompFrame& OutFrame) const
+{
+	using FNode = TDoubleLinkedList<FLagCompFrame>::TDoubleLinkedListNode;
+
+	const FNode* Younger = FrameHistory.GetHead();
+	if (!Younger)
+	{
+		return false;
+	}
+	if (Time >= Younger->GetValue().Time)
+	{
+		OutFrame = Younger->GetValue();
+		return true;
+	}
+	if (Time < FrameHistory.GetTail()->GetValue().Time)
+	{
+		return false;
+	}
+
+	const FNode* Older = Younger->GetNextNode();
+	while (Older && Older->GetValue().Time > Time)
+	{
+		Younger = Older;
+		Older = Older->GetNextNode();
+	}
+	if (!Older)
+	{
+		return false;
+	}
+
+	InterpFrames(Older->GetValue(), Younger->GetValue(), Time, OutFrame);
+	return true;
+}
+
+void ULagCompensationComponent::InterpFrames(const FLagCompFrame& Older, const FLagCompFrame& Younger, double Time, FLagCompFrame& OutFrame)
+{
+	const double Span = Younger.Time - Older.Time;
+	const float Alpha = Span > UE_SMALL_NUMBER ? static_cast<float>(FMath::Clamp((Time - Older.Time) / Span, 0.0, 1.0)) : 1.f;
+
+	const int32 Count = FMath::Min(Older.BoneTransforms.Num(), Younger.BoneTransforms.Num());
+	OutFrame.Time = Time;
+	OutFrame.BoneTransforms.SetNum(Count);
+
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FTransform& From = Older.BoneTransforms[Index];
+		const FTransform& To = Younger.BoneTransforms[Index];
+		OutFrame.BoneTransforms[Index] = FTransform(
+			FQuat::Slerp(From.GetRotation(), To.GetRotation(), Alpha),
+			FMath::Lerp(From.GetLocation(), To.GetLocation(), Alpha),
+			To.GetScale3D());
 	}
 }
 

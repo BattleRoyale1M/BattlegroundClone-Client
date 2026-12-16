@@ -26,6 +26,8 @@ public:
 	const TDoubleLinkedList<FLagCompFrame>& GetFrameHistory() const { return FrameHistory; }
 	const TArray<FName>& GetHitBones() const { return HitBones; }
 
+	bool GetFrameAt(double Time, FLagCompFrame& OutFrame) const;
+
 	void DrawFrame(const FLagCompFrame& Frame, const FColor& Color, float Duration) const;
 
 protected:
@@ -37,9 +39,13 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "LagCompensation")
 	bool bDrawDebug = false;
 
+	UPROPERTY(EditAnywhere, Category = "LagCompensation", meta = (ClampMin = "0.0"))
+	float DebugRewindDelay = 0.f;
+
 private:
 	void CacheHitBones();
 	void SaveFrame(FLagCompFrame& OutFrame) const;
+	static void InterpFrames(const FLagCompFrame& Older, const FLagCompFrame& Younger, double Time, FLagCompFrame& OutFrame);
 
 	UPROPERTY(Transient)
 	TObjectPtr<USkeletalMeshComponent> Mesh;
