@@ -11,5 +11,4 @@ binary `*.upipelinecache` and stages it into the pak under
 **This `.stable.upipelinecache` IS committed** — it is the shippable artifact. Only the raw
 recordings under `Saved/CollectedPSOs/` are throwaway.
 
-Regenerate with `Tools/PSOCache/Build-PSOCache.ps1`. Full workflow:
-`docs/2026-09-03-bundled-pso-cache-setup.md`.
+Regenerate with `Tools/PSOCache/Build-PSOCache.ps1`.

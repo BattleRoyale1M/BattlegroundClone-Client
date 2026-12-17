@@ -68,7 +68,7 @@
 | 전투 설계 | 반동을 무기(수치)와 캐릭터(누적·회복)로 책임 분리, Multicast에서 로컬 플레이어만 적용 | [#5](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/5) |
 | 구조 개선 | 무기 → 캐릭터 역방향 의존을 인터페이스로 끊어 AI 등 다른 폰에서도 무기 재사용 | [#6](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/6) |
 | 로딩 최적화 | 로비 → 매치맵 20초 프리즈 → Seamless Travel·PSO 캐시 적용 (쿡 빌드 0.25초), QA 맵 액터 13,442 → 2,975 | [#22](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/22) |
-| 프로젝트 구조 | Content와 Source를 기능 단위(`Character`, `Weapon`, `Zone`, `UI/HUD` 등)로 1:1 대응시켜 코드와 에셋 위치 통일 | [문서](docs/2026-12-15-package-tree-restructure.md) |
+| 프로젝트 구조 | Content와 Source를 기능 단위(`Character`, `Weapon`, `Zone`, `UI/HUD` 등)로 1:1 대응시켜 코드와 에셋 위치 통일 | - |
 
 
 ---
