@@ -18,9 +18,9 @@
 | 1 | 서버 시간 동기화 | ✅ | `ade6c57b`, `b81a84de` |
 | 2+3 | 판정 부위 프레임 기록 | ✅ | `49595abf` |
 | 4 | 기록 프레임 보간 + 디버그 드로우 | ✅ (Simulate로 눈으로 확인) | `375d10a4` |
-| 5 | 서버 되감기 판정(`ServerScoreRequest`) | ⏳ 다음 작업 | |
-| 6 | 클라 판정으로 사격 흐름 변경 | | |
-| 7 | 치트 검증 + 결과 측정 | | |
+| 5 | 서버 되감기 판정(`ServerScoreRequest`) | ✅ 코드 (PIE 미검증) | 2026-12-17 커밋 |
+| 6 | 클라 판정으로 사격 흐름 변경 | ✅ 코드 (PIE 미검증) | 2026-12-17 커밋 |
+| 7 | 치트 검증 + 결과 측정 | 검증 코드 ✅ / **명중률 측정 ⏳** | 2026-12-17 커밋 |
 
 ### 0단계 측정 결과 (K447 단발 30발, 좌우 왕복 더미)
 
@@ -72,6 +72,33 @@
 3. 디버그 토글을 **CVar(`LagComp.DrawDebug`, `LagComp.DebugRewindDelay`)로 바꾸는 것도 이때 같이 할 것.** 이유는 아래 MCP 주의사항 참고.
 4. 6단계: 연사 타이머를 클라로 옮기고 한 발마다 서버 RPC(발사 간격·탄약 검증), 클라는 복제 안 하는 로컬 투사체로 판정 후 `ServerScoreRequest`. 서버 투사체는 보여주기 용도만 남기고 대미지 끔(이중 대미지 방지).
 5. 7단계: 되감기 최대 0.3초 제한, 시작점이 총구 근처인지, 속도가 무기 초속과 같은지, 명중 요청 수 ≤ 실제 발사 수 검증. 그 뒤 0단계와 같은 조건으로 명중률 재측정.
+
+## 5-1. 5~7단계 구현 결과 (2026-12-17)
+
+설계와 달라진 점: RPC는 `ADropCharacter`가 아니라 **`AWeaponBase`**에 넣었습니다(무기가 `ADropCharacter`를 모르는 구조 유지, 대상은 `ACharacter*` + `FindComponentByClass`).
+
+### 5단계: `ULagCompensationComponent::ConfirmHit`
+- 탄도를 0.01초 간격 선분으로 직접 계산(`P += (V + V') / 2 · dt`, 중력 = 월드 중력 × 투사체 `ProjectileGravityScale`). 월드 충돌은 검사하지 않음.
+- 선분마다 `head` 먼저, 그다음 나머지 부위를 AggGeom(캡슐: 선분-선분 거리, 구: 점-선분 거리, 박스: 로컬 공간 `LineBoxIntersection`)과 검사. 판정 반경 = 모양 반경 + 총알 `CollisionComp` 반경.
+- 명중 시 `FHitResult.BoneName`을 채워 `ApplyPointDamage` → 기존 헤드샷·방어구 로직 재사용. DamageCauser는 무기(킬 피드도 무기 이름 표시하도록 `HandleDeath` 수정).
+- **CVar**: `LagComp.Enabled`(기본 1), `LagComp.DrawDebug`, `LagComp.DebugRewindDelay`. 기존 `bDrawDebug`/`DebugRewindDelay` UPROPERTY는 제거(BP_LagTestDummy에 저장된 값은 무시됨). DrawDebug 켜면 확인 시 되감은 부위(하늘)·탄도(빨강)·명중점(초록)을 3초 그림.
+
+### 6단계: 사격 흐름 (`AWeaponBase`)
+- 조건 `UsesClientSideHit()`: `LagComp.Enabled` && 총 && 원격 클라의 로컬 조종 폰. 호스트·AI는 기존 서버 투사체 경로 그대로.
+- 클라: 연사 타이머를 클라로(`LocalFireTimerHandle`), 한 발마다 `ServerFire(Start, Velocity)`. 탄약은 클라에서 미리 차감(복제값이 덮어씀). 연사 속도도 클라에서 지킴.
+- 클라 로컬 총알(`FLocalBullet`, 액터 아님)을 무기 Tick에서 직접 적분 + 구 스윕(WorldStatic/Dynamic/Pawn/PhysicsBody). 캐릭터 **캡슐은 건너뛰고** 메시에 맞으면 `ServerScoreRequest(대상, 시작점, 초기속도, GetServerTime() - SingleTripTime)`.
+- 서버: `ServerFire`가 대미지 0짜리 풀 투사체를 보여주기용으로 발사(`AProjectileBullet::OnHit`는 Damage > 0일 때만 대미지).
+
+### 7단계: 서버 검증
+- `ServerFire`: 장전 중/탄약 0, 발사 간격 < `Interval × FireIntervalTolerance(0.5)`, 시작점이 서버 총구에서 `MaxMuzzleOffset(300)` 초과, 속도가 투사체 초속 ±2% 밖이면 거부.
+- 승인된 발사는 `PendingShots`에 기록. `ServerScoreRequest`는 **시작점·속도가 일치하는 기록을 하나 소비**해야 통과 → 명중 요청 수 ≤ 실제 발사 수, 조작된 탄도 차단. 기록은 사거리 비행시간 + 1.3초 후 폐기.
+- 되감기 `Now - HitTime > MaxRewindTime(0.3)` 또는 미래 시각이면 거부, `GetFrameAt` 실패도 거부.
+- 로그: `LagComp Score confirmed/miss/rejected`, `LagComp Fire rejected (이유)`.
+
+### 남은 일
+1. PIE(Play As Client, 2명, 지연 In/Out 50)로 동작 확인: 클라에서 더미를 맞추면 `LagComp Score confirmed ... rewind ~100ms` 로그 + `LagTest Hit` 로그가 같이 나와야 함.
+2. 0단계와 같은 조건(K447 단발 30발)으로 측정 → 2절 표에 `랙 보상 ON` 행 추가. 비교용 OFF는 콘솔 `LagComp.Enabled 0`.
+3. 알려진 한계: 원격 클라 본인에게 보이는 총알·반동·FX는 여전히 서버 멀티캐스트라 RTT만큼 늦음(이전과 동일). 클라에서 장전 후 자동 연사 재개는 안 됨(버튼 다시 눌러야 함).
 
 ## 6. 작업 방식·주의사항
 
