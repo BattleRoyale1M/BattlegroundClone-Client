@@ -62,6 +62,7 @@
 | 분야 | 문제 → 해결 | 기록 |
 |---|---|---|
 | 네트워크 판정 | 큰 맵에서 클라이언트 AWP가 안 맞음 → 서버가 화면 밖 캐릭터의 뼈를 갱신하지 않아 총구가 땅속에 있던 것을 로그로 확정, `AlwaysTickPoseAndRefreshBones`로 해결 (총구 오차 457cm → 80cm 내외) | [#21](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/21) |
+| 랙 보상 | 핑 120ms에서 화면상 명중의 서버 인정률 약 20% → 서버가 판정 부위를 0.4초 분량 기록해두고 클라이언트가 본 시각으로 **되감아 재검증**(Server-Side Rewind), 발사 기록 대조로 조작된 명중 보고 차단 (인정률 88%, 지연 0ms 수준) | [#23](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/23) |
 | 네트워크 동기화 | 비행기 지터 → 과거 값으로 되돌리던 보간 구조를 **서버 시각 기반 결정론적 이동**으로 교체, 위치 리플리케이션 없이 모든 클라이언트 동기화 | [#2](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/2) |
 | 이동 동기화 | 낙하 중 러버밴딩 → CMC 예측 범위 밖에서 `Velocity`를 덮어쓰던 원인 분석 | [#14](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/14) |
 | 오브젝트 풀링 | 동시 교전 시 데미지 증발 → 재사용 총알에 이전 발사자의 충돌 무시 목록이 남던 풀 오염 수정, 파괴된 총알 자동 제거 | [#15](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/15) · [#19](https://github.com/BattleRoyale1M/BattlegroundClone-Client/issues/19) |
