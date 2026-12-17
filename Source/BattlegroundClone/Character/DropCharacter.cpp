@@ -1295,7 +1295,10 @@ void ADropCharacter::HandleDeath(AController* Killer, AActor* DamageCauser)
 	const AProjectileBullet* Bullet = Cast<AProjectileBullet>(DamageCauser);
 
 	// 4. 총알 정보가 있으면 해당 총기 이름을 가져오고, 없으면 기본값 사용
-	const FText WeaponName = Bullet ? Bullet->GetWeaponDisplayName() : FText::FromString(TEXT("무기"));
+	const AWeaponBase* CauserWeapon = Cast<AWeaponBase>(DamageCauser);
+	const FText WeaponName = Bullet ? Bullet->GetWeaponDisplayName()
+		: CauserWeapon ? CauserWeapon->GetWeaponDisplayName()
+		: FText::FromString(TEXT("무기"));
 
 	// 5. 당신의 [GetWeaponDisplayName]로 인해 상대플레이어가 사망했습니다
 	const FText Line1 = FText::Format(

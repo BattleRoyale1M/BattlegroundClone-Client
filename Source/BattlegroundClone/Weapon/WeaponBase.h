@@ -11,6 +11,7 @@ class UNiagaraSystem;
 class USoundBase;
 class UTexture2D;
 class UAnimMontage;
+class ACharacter;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnReloadStarted, float, Duration);
 
@@ -22,6 +23,22 @@ enum class EWeaponType : uint8
 	Grenade UMETA(DisplayName = "Grenade"),
 };
 
+struct FLocalBullet
+{
+	FVector LaunchStart = FVector::ZeroVector;
+	FVector LaunchVelocity = FVector::ZeroVector;
+	FVector Location = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	float Traveled = 0.f;
+};
+
+struct FServerShot
+{
+	FVector Start = FVector::ZeroVector;
+	FVector Velocity = FVector::ZeroVector;
+	double FireTime = 0.0;
+};
+
 UCLASS()
 class BATTLEGROUNDCLONE_API AWeaponBase : public AActor
 {
@@ -29,8 +46,15 @@ class BATTLEGROUNDCLONE_API AWeaponBase : public AActor
 
 public:
 	AWeaponBase();
-	
+
 	virtual void GetLifetimeReplicatedProps(TArray<class FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void Tick(float DeltaTime) override;
+
+	UFUNCTION(Server, Reliable)
+	void ServerFire(FVector_NetQuantize Start, FVector_NetQuantize100 Velocity);
+
+	UFUNCTION(Server, Reliable)
+	void ServerScoreRequest(ACharacter* HitCharacter, FVector_NetQuantize TraceStart, FVector_NetQuantize100 InitialVelocity, double HitTime);
 
 	UFUNCTION(Server, Reliable)
 	void ServerStartFire();
@@ -235,6 +259,32 @@ protected:
 	
 	UPROPERTY(EditDefaultsOnly, Category = "Camera")
 	FRotator AimCameraRotationOffset = FRotator::ZeroRotator;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon|LagCompensation", meta = (ClampMin = "0.0"))
+	float MaxRewindTime = 0.3f;
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon|LagCompensation", meta = (ClampMin = "0.0"))
+	float MaxMuzzleOffset = 300.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Weapon|LagCompensation", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float FireIntervalTolerance = 0.5f;
+
+	bool UsesClientSideHit() const;
+	bool ComputeLaunch(FVector& OutMuzzle, FRotator& OutLaunchRotation, FVector& OutImpact, bool& bOutHit) const;
+	float GetProjectileSpeed() const;
+	float GetProjectileGravityZ() const;
+	float GetProjectileRadius() const;
+
+	void LocalStartFire();
+	void LocalFire();
+	void TickLocalBullets(float DeltaTime);
+	void SendScoreRequest(ACharacter* HitCharacter, const FLocalBullet& Bullet);
+	bool ConsumeServerShot(const FVector& Start, const FVector& Velocity, FServerShot& OutShot);
+
+	FTimerHandle LocalFireTimerHandle;
+	double LastLocalFireTime = -1.0;
+	TArray<FLocalBullet> LocalBullets;
+
+	double LastServerFireTime = -1.0;
+	TArray<FServerShot> PendingShots;
 
 	TWeakObjectPtr<USceneComponent> ScopeCaptureHomeParent;
 	FName ScopeCaptureHomeSocket = NAME_None;

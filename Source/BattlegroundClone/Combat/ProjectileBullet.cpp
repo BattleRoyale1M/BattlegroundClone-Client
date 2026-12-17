@@ -70,6 +70,21 @@ void AProjectileBullet::ActivateBullet(const FVector& InSpawnLocation, const FRo
 	}
 }
 
+float AProjectileBullet::GetInitialSpeed() const
+{
+	return ProjectileMovement ? ProjectileMovement->InitialSpeed : 0.f;
+}
+
+float AProjectileBullet::GetGravityScale() const
+{
+	return ProjectileMovement ? ProjectileMovement->ProjectileGravityScale : 1.f;
+}
+
+float AProjectileBullet::GetCollisionRadius() const
+{
+	return CollisionComp ? CollisionComp->GetScaledSphereRadius() : 0.f;
+}
+
 void AProjectileBullet::DeactivateBullet()
 {
 	bInUse = false;
@@ -103,7 +118,7 @@ void AProjectileBullet::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, 
 		
 		// 발사한 캐릭터 본인과의 충돌은 무시되도록 처리
 		AActor* MyOwner = GetOwner();
-		if (OtherActor && OtherActor != this && OtherActor != MyOwner)
+		if (Damage > 0.f && OtherActor && OtherActor != this && OtherActor != MyOwner)
 		{
 			AController* MyOwnerInstigator = MyOwner ? MyOwner->GetInstigatorController() : nullptr;
 			

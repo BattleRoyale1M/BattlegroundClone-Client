@@ -6,6 +6,29 @@
 #include "PhysicsEngine/SkeletalBodySetup.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+
+static TAutoConsoleVariable<int32> CVarLagCompEnabled(
+	TEXT("LagComp.Enabled"), 1,
+	TEXT("1: 원격 클라가 직접 판정하고 서버가 되감아 확인, 0: 기존 서버 투사체 판정"));
+
+static TAutoConsoleVariable<int32> CVarLagCompDrawDebug(
+	TEXT("LagComp.DrawDebug"), 0,
+	TEXT("서버 판정 부위 디버그 드로우 (현재 = 주황, 되감기 = 하늘, 확인 결과 = 초록/빨강)"));
+
+static TAutoConsoleVariable<float> CVarLagCompDebugRewindDelay(
+	TEXT("LagComp.DebugRewindDelay"), 0.f,
+	TEXT("DrawDebug 중 N초 전 판정 부위를 함께 그림"));
+
+bool ULagCompensationComponent::IsLagCompEnabled()
+{
+	return CVarLagCompEnabled.GetValueOnGameThread() != 0;
+}
+
+bool ULagCompensationComponent::IsDebugDrawEnabled()
+{
+	return CVarLagCompDrawDebug.GetValueOnGameThread() != 0;
+}
 
 ULagCompensationComponent::ULagCompensationComponent()
 {
@@ -70,11 +93,12 @@ void ULagCompensationComponent::TickComponent(float DeltaTime, ELevelTick TickTy
 		FrameHistory.RemoveNode(FrameHistory.GetTail());
 	}
 
-	if (bDrawDebug)
+	if (IsDebugDrawEnabled())
 	{
 		const FLagCompFrame& Newest = FrameHistory.GetHead()->GetValue();
 		DrawFrame(Newest, FColor::Orange, 0.f);
 
+		const float DebugRewindDelay = CVarLagCompDebugRewindDelay.GetValueOnGameThread();
 		FLagCompFrame Rewound;
 		if (DebugRewindDelay > 0.f && GetFrameAt(Newest.Time - DebugRewindDelay, Rewound))
 		{
@@ -135,6 +159,128 @@ void ULagCompensationComponent::InterpFrames(const FLagCompFrame& Older, const F
 			FMath::Lerp(From.GetLocation(), To.GetLocation(), Alpha),
 			To.GetScale3D());
 	}
+}
+
+bool ULagCompensationComponent::ConfirmHit(const FLagCompFrame& Frame, const FVector& TraceStart, const FVector& InitialVelocity,
+	float GravityZ, float MaxDistance, float BulletRadius, FHitResult& OutHit) const
+{
+	const int32 Count = FMath::Min(HitBones.Num(), Frame.BoneTransforms.Num());
+	const float Speed = InitialVelocity.Size();
+	if (Count == 0 || Speed < UE_KINDA_SMALL_NUMBER)
+	{
+		return false;
+	}
+
+	TArray<int32, TInlineAllocator<32>> Order;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		if (HitBoneIndices[Index] == INDEX_NONE)
+		{
+			continue;
+		}
+		if (HitBones[Index] == TEXT("head"))
+		{
+			Order.Insert(Index, 0);
+		}
+		else
+		{
+			Order.Add(Index);
+		}
+	}
+
+	constexpr float StepTime = 0.01f;
+	const FVector Gravity(0.f, 0.f, GravityZ);
+	const float MaxTime = MaxDistance / Speed + StepTime;
+	const bool bDraw = IsDebugDrawEnabled();
+
+	FVector A = TraceStart;
+	FVector Velocity = InitialVelocity;
+	for (float T = 0.f; T < MaxTime; T += StepTime)
+	{
+		const FVector NextVelocity = Velocity + Gravity * StepTime;
+		const FVector B = A + (Velocity + NextVelocity) * 0.5f * StepTime;
+
+		for (const int32 Index : Order)
+		{
+			FVector Impact;
+			if (SegmentHitsBody(Index, Frame.BoneTransforms[Index], A, B, BulletRadius, Impact))
+			{
+				OutHit = FHitResult(GetOwner(), Mesh, Impact, -(B - A).GetSafeNormal());
+				OutHit.ImpactPoint = Impact;
+				OutHit.TraceStart = TraceStart;
+				OutHit.TraceEnd = B;
+				OutHit.BoneName = HitBones[Index];
+				OutHit.bBlockingHit = true;
+				if (bDraw)
+				{
+					DrawDebugLine(GetWorld(), TraceStart, Impact, FColor::Green, false, 3.f);
+					DrawDebugPoint(GetWorld(), Impact, 12.f, FColor::Green, false, 3.f);
+				}
+				return true;
+			}
+		}
+
+		if (bDraw)
+		{
+			DrawDebugLine(GetWorld(), A, B, FColor::Red, false, 3.f);
+		}
+		A = B;
+		Velocity = NextVelocity;
+	}
+	return false;
+}
+
+bool ULagCompensationComponent::SegmentHitsBody(int32 BodyIndex, const FTransform& BoneTransform, const FVector& A, const FVector& B,
+	float BulletRadius, FVector& OutImpact) const
+{
+	const UPhysicsAsset* PhysicsAsset = Mesh ? Mesh->GetPhysicsAsset() : nullptr;
+	if (!PhysicsAsset || !PhysicsAsset->SkeletalBodySetups.IsValidIndex(BodyIndex) || !PhysicsAsset->SkeletalBodySetups[BodyIndex])
+	{
+		return false;
+	}
+
+	const FKAggregateGeom& AggGeom = PhysicsAsset->SkeletalBodySetups[BodyIndex]->AggGeom;
+	const float Scale = BoneTransform.GetMaximumAxisScale();
+
+	for (const FKSphylElem& Capsule : AggGeom.SphylElems)
+	{
+		const FVector Center = BoneTransform.TransformPosition(Capsule.Center);
+		const FQuat Rotation = BoneTransform.GetRotation() * Capsule.Rotation.Quaternion();
+		const FVector HalfAxis = Rotation.GetAxisZ() * (Capsule.Length * 0.5f * Scale);
+
+		FVector OnSegment, OnAxis;
+		FMath::SegmentDistToSegmentSafe(A, B, Center - HalfAxis, Center + HalfAxis, OnSegment, OnAxis);
+		if (FVector::DistSquared(OnSegment, OnAxis) <= FMath::Square(Capsule.Radius * Scale + BulletRadius))
+		{
+			OutImpact = OnSegment;
+			return true;
+		}
+	}
+
+	for (const FKSphereElem& Sphere : AggGeom.SphereElems)
+	{
+		const FVector Center = BoneTransform.TransformPosition(Sphere.Center);
+		const FVector OnSegment = FMath::ClosestPointOnSegment(Center, A, B);
+		if (FVector::DistSquared(OnSegment, Center) <= FMath::Square(Sphere.Radius * Scale + BulletRadius))
+		{
+			OutImpact = OnSegment;
+			return true;
+		}
+	}
+
+	for (const FKBoxElem& Box : AggGeom.BoxElems)
+	{
+		const FTransform BoxTransform = FTransform(Box.Rotation.Quaternion(), Box.Center) * BoneTransform;
+		const FVector LocalA = BoxTransform.InverseTransformPosition(A);
+		const FVector LocalB = BoxTransform.InverseTransformPosition(B);
+		const FVector Extent = FVector(Box.X, Box.Y, Box.Z) * 0.5f + FVector(BulletRadius / FMath::Max(Scale, UE_KINDA_SMALL_NUMBER));
+		if (FMath::LineBoxIntersection(FBox(-Extent, Extent), LocalA, LocalB, LocalB - LocalA))
+		{
+			OutImpact = BoxTransform.TransformPosition(FMath::ClosestPointOnSegment(FVector::ZeroVector, LocalA, LocalB));
+			return true;
+		}
+	}
+	return false;
 }
 
 void ULagCompensationComponent::SaveFrame(FLagCompFrame& OutFrame) const

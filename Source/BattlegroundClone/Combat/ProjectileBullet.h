@@ -22,6 +22,10 @@ public:
 	}
 	void DeactivateBullet();
 	bool IsInUse() const { return bInUse; }
+
+	float GetInitialSpeed() const;
+	float GetGravityScale() const;
+	float GetCollisionRadius() const;
 	
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")

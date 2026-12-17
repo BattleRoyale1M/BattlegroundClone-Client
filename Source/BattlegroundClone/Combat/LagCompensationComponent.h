@@ -28,7 +28,13 @@ public:
 
 	bool GetFrameAt(double Time, FLagCompFrame& OutFrame) const;
 
+	bool ConfirmHit(const FLagCompFrame& Frame, const FVector& TraceStart, const FVector& InitialVelocity,
+		float GravityZ, float MaxDistance, float BulletRadius, FHitResult& OutHit) const;
+
 	void DrawFrame(const FLagCompFrame& Frame, const FColor& Color, float Duration) const;
+
+	static bool IsLagCompEnabled();
+	static bool IsDebugDrawEnabled();
 
 protected:
 	virtual void BeginPlay() override;
@@ -36,13 +42,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "LagCompensation")
 	float MaxRecordTime = 0.4f;
 
-	UPROPERTY(EditAnywhere, Category = "LagCompensation")
-	bool bDrawDebug = false;
-
-	UPROPERTY(EditAnywhere, Category = "LagCompensation", meta = (ClampMin = "0.0"))
-	float DebugRewindDelay = 0.f;
-
 private:
+	bool SegmentHitsBody(int32 BodyIndex, const FTransform& BoneTransform, const FVector& A, const FVector& B,
+		float BulletRadius, FVector& OutImpact) const;
+
 	void CacheHitBones();
 	void SaveFrame(FLagCompFrame& OutFrame) const;
 	static void InterpFrames(const FLagCompFrame& Older, const FLagCompFrame& Younger, double Time, FLagCompFrame& OutFrame);
