@@ -3,6 +3,9 @@
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DamageEvents.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "Components/CapsuleComponent.h"
 
 AProjectileBullet::AProjectileBullet()
 {
@@ -54,6 +57,11 @@ void AProjectileBullet::ActivateBullet(const FVector& InSpawnLocation, const FRo
 	SetInstigator(InInstigator);
 	
 	CollisionComp->ClearMoveIgnoreActors();
+	CollisionComp->ClearMoveIgnoreComponents();
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		CollisionComp->IgnoreComponentWhenMoving(It->GetCapsuleComponent(), true);
+	}
 	
 	SetActorLocationAndRotation(InSpawnLocation, InSpawnRotation);
 	SetActorHiddenInGame(false);
