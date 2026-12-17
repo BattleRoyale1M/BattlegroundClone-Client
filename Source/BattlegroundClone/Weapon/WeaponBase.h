@@ -30,6 +30,7 @@ struct FLocalBullet
 	FVector Location = FVector::ZeroVector;
 	FVector Velocity = FVector::ZeroVector;
 	float Traveled = 0.f;
+	bool bScore = true;
 };
 
 struct FServerShot
@@ -275,6 +276,8 @@ protected:
 
 	void LocalStartFire();
 	void LocalFire();
+	void SpawnShadowBullet();
+	void SpawnLocalBullet(const FVector& Start, const FVector& Velocity, bool bScore);
 	void TickLocalBullets(float DeltaTime);
 	void SendScoreRequest(ACharacter* HitCharacter, const FLocalBullet& Bullet);
 	bool ConsumeServerShot(const FVector& Start, const FVector& Velocity, FServerShot& OutShot);

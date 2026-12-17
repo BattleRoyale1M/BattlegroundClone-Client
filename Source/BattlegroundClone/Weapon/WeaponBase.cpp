@@ -113,6 +113,7 @@ void AWeaponBase::StartFire()
 			LocalStartFire();
 			return;
 		}
+		SpawnShadowBullet();
 		ServerStartFire();
 		return;
 	}
@@ -549,12 +550,36 @@ void AWeaponBase::LocalFire()
 
 	--CurrentAmmo;
 	ServerFire(Start, Velocity);
+	SpawnLocalBullet(QuantizedStart, Velocity, true);
+}
 
+void AWeaponBase::SpawnShadowBullet()
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (WeaponType != EWeaponType::Gun || !ProjectileClass || bReloading || CurrentAmmo <= 0
+		|| !OwnerPawn || !OwnerPawn->IsLocallyControlled())
+	{
+		return;
+	}
+
+	FVector Muzzle, Impact;
+	FRotator LaunchRotation;
+	bool bHit = false;
+	const float Speed = GetProjectileSpeed();
+	if (Speed > 0.f && ComputeLaunch(Muzzle, LaunchRotation, Impact, bHit))
+	{
+		SpawnLocalBullet(Muzzle, LaunchRotation.Vector() * Speed, false);
+	}
+}
+
+void AWeaponBase::SpawnLocalBullet(const FVector& Start, const FVector& Velocity, bool bScore)
+{
 	FLocalBullet& Bullet = LocalBullets.AddDefaulted_GetRef();
-	Bullet.LaunchStart = QuantizedStart;
+	Bullet.LaunchStart = Start;
 	Bullet.LaunchVelocity = Velocity;
-	Bullet.Location = QuantizedStart;
+	Bullet.Location = Start;
 	Bullet.Velocity = Velocity;
+	Bullet.bScore = bScore;
 	SetActorTickEnabled(true);
 }
 
@@ -609,7 +634,12 @@ void AWeaponBase::TickLocalBullets(float DeltaTime)
 			}
 			if (HitCharacter)
 			{
-				SendScoreRequest(HitCharacter, Bullet);
+				UE_LOG(LogTemp, Log, TEXT("LagComp Client hit [%s]: -> %s (%s)"),
+					Bullet.bScore ? TEXT("ON") : TEXT("OFF"), *HitCharacter->GetName(), *Hit.BoneName.ToString());
+				if (Bullet.bScore)
+				{
+					SendScoreRequest(HitCharacter, Bullet);
+				}
 			}
 			bStopped = true;
 			break;
